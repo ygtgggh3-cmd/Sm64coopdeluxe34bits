@@ -1,0 +1,76 @@
+name: Android APK (32 + 64 bit)
+
+# Builds a single universal APK with arm64-v8a, armeabi-v7a (32-bit) and x86_64.
+# Run it by hand from the Actions tab ("Run workflow").
+on:
+    workflow_dispatch:
+
+jobs:
+    build-android:
+        runs-on: ubuntu-22.04
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Set up Java
+              uses: actions/setup-java@v4
+              with:
+                distribution: 'temurin'
+                java-version: '17'
+
+            - name: Install dependencies
+              run: |
+                sudo apt update
+                sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev g++ zip unzip wget apksigner cmake file
+
+            - name: Install Android SDK + NDK
+              run: |
+                mkdir -p $HOME/android-sdk/cmdline-tools
+                cd $HOME/android-sdk/cmdline-tools
+                wget -q https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip -O tools.zip
+                unzip -q tools.zip && rm tools.zip && mv cmdline-tools latest
+                export ANDROID_HOME=$HOME/android-sdk
+                export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+                yes | sdkmanager --licenses > /dev/null
+                sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;25.2.9519653"
+                echo "sdk.dir=$ANDROID_HOME" > $GITHUB_WORKSPACE/platform/local.properties
+                echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/25.2.9519653" >> $GITHUB_ENV
+
+            - name: Cache 32-bit libraries
+              id: libs32
+              uses: actions/cache@v4
+              with:
+                path: |
+                  lib/lua/android/armeabi-v7a
+                  lib/sdl2/android/armeabi-v7a
+                  lib/curl/android/armeabi-v7a
+                  lib/coopnet/android/armeabi-v7a
+                key: android-libs-armeabi-v7a-${{ hashFiles('tools/android32/build_libs.sh') }}
+
+            - name: Build 32-bit libraries (Lua, SDL2, curl, libjuice, coopnet)
+              if: steps.libs32.outputs.cache-hit != 'true'
+              run: |
+                chmod +x tools/android32/build_libs.sh
+                tools/android32/build_libs.sh armeabi-v7a
+
+            - name: Generate game assets (host build)
+              run: make -j$(nproc) TOUCH_CONTROLS=1
+
+            - name: Build the APK
+              run: |
+                chmod +x ./platform/gradlew
+                ./platform/gradlew assembleRelease
+                apksigner sign \
+                  --key platform/android/key.pk8 \
+                  --cert platform/android/certificate.pem \
+                  platform/app/build/outputs/apk/release/app-release-unsigned.apk
+                mv platform/app/build/outputs/apk/release/app-release-unsigned.apk sm64coopdx-universal.apk
+
+            - name: Show ABIs inside the APK
+              run: unzip -l sm64coopdx-universal.apk | grep -E "lib/.*/(libmain|libSDL2)\.so"
+
+            - name: Upload APK
+              uses: actions/upload-artifact@v4
+              with:
+                name: sm64coopdx-android-32-64
+                path: sm64coopdx-universal.apk
