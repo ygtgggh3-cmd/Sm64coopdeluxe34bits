@@ -10,7 +10,8 @@ set -euo pipefail
 ABI="${1:-armeabi-v7a}"
 API=24                                   # same as minSdkVersion in platform/app/build.gradle
 LUA_TAG="v5.3.5"
-SDL_TAG="release-2.28.1"                 # lib/sdl2/include is SDL 2.28.1
+SDL_REPO="https://github.com/robertkirkman/SDL.git"   # SDL 2.28.1 + coop patches (SDL_AndroidCopyAssetFilesToDir, etc.)
+SDL_TAG="changes-coop-2.28.1"
 CURL_TAG="curl-7_79_0"                   # existing libcurl.so is 7.79.0
 JUICE_TAG="v1.6.2"                       # matches lib/coopnet/include
 COOPNET_REF="${COOPNET_REF:-}"   # empty = default branch
@@ -61,7 +62,7 @@ cp "$WORK/lua/liblua.a" "$ROOT/lib/lua/android/$ABI/liblua.a"
 
 # ---------------------------------------------------------------- SDL2
 echo "=== SDL2 $SDL_TAG ($ABI)"
-clone https://github.com/libsdl-org/SDL.git "$SDL_TAG" "$WORK/SDL"
+clone "$SDL_REPO" "$SDL_TAG" "$WORK/SDL"
 cmake -S "$WORK/SDL" -B "$WORK/SDL/build" "${cmake_common[@]}" \
   -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL_TESTS=OFF
 cmake --build "$WORK/SDL/build" -j"$JOBS"
