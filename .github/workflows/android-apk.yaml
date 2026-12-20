@@ -59,7 +59,7 @@ jobs:
             - name: Build the APK
               run: |
                 chmod +x ./platform/gradlew
-                ./platform/gradlew assembleRelease
+                ./platform/gradlew assembleRelease --stacktrace
                 apksigner sign \
                   --key platform/android/key.pk8 \
                   --cert platform/android/certificate.pem \
