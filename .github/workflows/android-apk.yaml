@@ -56,6 +56,9 @@ jobs:
             - name: Generate game assets (host build)
               run: make -j$(nproc) TOUCH_CONTROLS=1
 
+            - name: Convert sound data to 32-bit layout (armeabi-v7a)
+              run: python3 tools/android32/convert_sound_32.py . build/us_pc/arm32
+
             - name: Build the APK
               run: |
                 chmod +x ./platform/gradlew
