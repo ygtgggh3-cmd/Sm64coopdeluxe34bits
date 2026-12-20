@@ -13,7 +13,7 @@ LUA_TAG="v5.3.5"
 SDL_TAG="release-2.28.1"                 # lib/sdl2/include is SDL 2.28.1
 CURL_TAG="curl-7_79_0"                   # existing libcurl.so is 7.79.0
 JUICE_TAG="v1.6.2"                       # matches lib/coopnet/include
-COOPNET_REF="${COOPNET_REF:-main}"
+COOPNET_REF="${COOPNET_REF:-}"   # empty = default branch
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="${WORK_DIR:-$ROOT/build/android_libs_$ABI}"
@@ -90,11 +90,11 @@ mkdir -p "$ROOT/lib/coopnet/android/$ABI"
 cp "$JUICE_A" "$ROOT/lib/coopnet/android/$ABI/libjuice.a"
 
 # ---------------------------------------------------------------- coopnet client lib
-echo "=== coopnet $COOPNET_REF ($ABI)"
+echo "=== coopnet ${COOPNET_REF:-default branch} ($ABI)"
 if [ ! -d "$WORK/coopnet/.git" ]; then
   git clone https://github.com/coop-deluxe/coopnet.git "$WORK/coopnet"
 fi
-git -C "$WORK/coopnet" checkout -q "$COOPNET_REF"
+[ -z "$COOPNET_REF" ] || git -C "$WORK/coopnet" checkout -q "$COOPNET_REF"
 # The header the game compiles against must match the library we build.
 if ! diff -q "$WORK/coopnet/common/libcoopnet.h" "$ROOT/lib/coopnet/include/libcoopnet.h" >/dev/null; then
   echo "WARNING: coopnet/common/libcoopnet.h differs from lib/coopnet/include/libcoopnet.h."
