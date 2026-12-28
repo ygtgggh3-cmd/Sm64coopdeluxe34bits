@@ -168,7 +168,9 @@ void touch_down(struct TouchEvent* event) {
     struct Position pos;
     s32 size;
     for(u32 i = 0; i < controlElementsLength; i++) {
-        if (controlElements[i].touchID == 0) {
+        // A new finger on the joystick always takes it over, so a lost
+        // "finger up" can never leave the stick dead.
+        if (controlElements[i].touchID == 0 || (controlElements[i].type == Joystick && controlElements[i].touchID != event->touchID)) {
             pos = get_pos(&configControlElements[i]);
             if (pos.y == HIDE_POS) continue;
             size = configControlElements[i].size * 100;
@@ -285,6 +287,11 @@ void touch_motion(struct TouchEvent* event) {
 
 static void handle_touch_up(u32 i) { // separated for when the layout changes
     controlElements[i].touchID = 0;
+    controlElements[i].slideTouch = 0;
+    if (controlElements[i].type == Joystick) {
+        controlElements[i].joyX = 0;
+        controlElements[i].joyY = 0;
+    }
     struct Position pos = get_pos(&configControlElements[i]);
     if (pos.y == HIDE_POS) { return; }
     switch (controlElements[i].type) {
@@ -378,6 +385,40 @@ void render_touch_controls(void) {
     }
 }
 
+// Release every element (used when the app loses focus / goes to background,
+// where Android may swallow the "finger up" events).
+void touch_reset_all(void) {
+    for (u32 i = 0; i < controlElementsLength; i++) {
+        if (controlElements[i].touchID != 0 || controlElements[i].joyX || controlElements[i].joyY) {
+            handle_touch_up(i);
+        }
+    }
+}
+
+// True if SDL still reports a finger with this id as pressed.
+static bool touch_finger_is_down(SDL_TouchID id) {
+    int devices = SDL_GetNumTouchDevices();
+    for (int d = 0; d < devices; d++) {
+        SDL_TouchID dev = SDL_GetTouchDevice(d);
+        int n = SDL_GetNumTouchFingers(dev);
+        for (int f = 0; f < n; f++) {
+            SDL_Finger *finger = SDL_GetTouchFinger(dev, f);
+            if (finger && (SDL_TouchID)(finger->id + 1) == id) return true;
+        }
+    }
+    return false;
+}
+
+// Drop elements whose finger no longer exists (lost SDL_FINGERUP).
+static void touch_release_stale(void) {
+    if (SDL_GetNumTouchDevices() <= 0) return;
+    for (u32 i = 0; i < controlElementsLength; i++) {
+        if (controlElements[i].touchID != 0 && !touch_finger_is_down(controlElements[i].touchID)) {
+            handle_touch_up(i);
+        }
+    }
+}
+
 static void touchscreen_init(void) {
     for (u32 i = 0; i < controlElementsLength; i++) {
         controlElements[i].touchID = 0;
@@ -390,6 +431,7 @@ static void touchscreen_init(void) {
 static void touchscreen_read(OSContPad *pad) {
     struct Position pos;
     s32 size;
+    touch_release_stale();
     if (!gInTouchConfig && !gDjuiPanelPauseCreated) {
         for(u32 i = 0; i < controlElementsLength; i++) {
             pos = get_pos(&configControlElements[i]);
