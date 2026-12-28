@@ -23,7 +23,6 @@ android {
         ndk {
             moduleName = "app"
             ldLibs "log"
-            debugSymbolLevel 'FULL'
         }
         externalNativeBuild {
             ndkBuild {
